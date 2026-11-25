@@ -45,49 +45,16 @@ const userSchema = new mongoose.Schema({
     },
     select: false,
   },
-  passwordChangedAt: Date,
-  passwordResetToken: String,
-  passwordRestExpires: Date,
+  // select: false keeps these out of query results unless asked for.
+  // API output is controlled by serializers/userSerializer.js.
+  passwordChangedAt: { type: Date, select: false },
+  passwordResetToken: { type: String, select: false },
+  passwordRestExpires: { type: Date, select: false },
   createdAt: {
     type: Date,
     default: Date.now,
   },
 });
-
-// Internal/security fields that must never leave the server.
-const INTERNAL_FIELDS = [
-  'passwordResetToken',
-  'passwordRestExpires',
-  'passwordChangedAt',
-  'tokenVersion',
-  'password',
-  'passwordConfirm',
-  '__v',
-];
-
-// Fields only admin-facing endpoints need.
-const ADMIN_ONLY_FIELDS = ['role', 'createdAt'];
-
-const omit = (obj, fields) => {
-  fields.forEach((field) => delete obj[field]);
-  return obj;
-};
-
-userSchema.set('toJSON', {
-  transform: (doc, ret) => {
-    omit(ret, INTERNAL_FIELDS);
-
-    if (ret.photo?.startsWith('/') && process.env.SERVER_URL) {
-      ret.photo = new URL(ret.photo, process.env.SERVER_URL).toString();
-    }
-
-    return ret;
-  },
-});
-
-userSchema.methods.toProfile = function () {
-  return omit(this.toJSON(), ADMIN_ONLY_FIELDS);
-};
 
 userSchema.pre('save', async function () {
   // Only hash the password if it was modified

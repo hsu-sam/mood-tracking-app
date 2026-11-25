@@ -3,17 +3,11 @@ import MoodEntry from '../models/moodModel.js';
 import catchAsync from '../utils/catchAsync.js';
 import APIFeatures from '../utils/apiFeatures.js';
 import { getQuote } from '../utils/qoutes.js';
-import { MOOD_LABELS, SLEEP_LABELS } from '../models/constants.js';
+import { serializeMood } from '../serializers/moodSerializer.js';
 import AppError from '../utils/appError.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const invalidId = (res) => res.status(400).json({ error: 'Invalid id' });
-
-const withLabels = (e) => ({
-  ...e,
-  moodLabel: MOOD_LABELS[String(e.mood)],
-  sleepLabel: SLEEP_LABELS[String(e.sleepHours)],
-});
 
 const latestAllowedDate = () =>
   new Date(Date.now() + 14 * 3600 * 1000).toISOString().slice(0, 10);
@@ -49,7 +43,7 @@ export const getAllMoods = catchAsync(async (req, res, next) => {
     status: 'success',
     requestedAt: req.requestedAt,
     results: entries.length,
-    data: entries.map(withLabels),
+    data: entries.map(serializeMood),
   });
 });
 
@@ -75,7 +69,7 @@ export const createMood = catchAsync(async (req, res) => {
     });
 
     res.status(201).json({
-      entry: withLabels(entry.toObject()),
+      entry: serializeMood(entry),
       quote: getQuote(entry.mood, entry.entryDate),
     });
   } catch (err) {
@@ -104,7 +98,7 @@ export const getToday = catchAsync(async (req, res) => {
   if (!entry) return res.status(200).json({ entry: null, quote: null });
 
   res.status(200).json({
-    entry: withLabels(entry),
+    entry: serializeMood(entry),
     quote: getQuote(entry.mood, entry.entryDate),
   });
 });
@@ -116,7 +110,7 @@ export const getRecent = catchAsync(async (req, res) => {
     .limit(11)
     .lean();
 
-  res.status(200).json({ results: entries.reverse().map(withLabels) });
+  res.status(200).json({ results: entries.reverse().map(serializeMood) });
 });
 
 // GET /api/moods/averages  (last 5 vs previous 5)
@@ -158,7 +152,7 @@ export const getMood = catchAsync(async (req, res, next) => {
   }
 
   res.status(200).json({
-    entry: withLabels(entry),
+    entry: serializeMood(entry),
     quote: getQuote(entry.mood, entry.entryDate),
   });
 });
@@ -191,7 +185,7 @@ export const updateMood = catchAsync(async (req, res, next) => {
   }
 
   res.status(200).json({
-    entry: withLabels(entry.toObject()),
+    entry: serializeMood(entry),
     quote: getQuote(entry.mood, entry.entryDate),
   });
 });

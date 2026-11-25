@@ -1,11 +1,5 @@
 import mongoose from 'mongoose';
-import {
-  FEELINGS,
-  MOOD_VALUES,
-  SLEEP_VALUES,
-  MOOD_LABELS,
-  SLEEP_LABELS,
-} from './constants.js';
+import { FEELINGS, MOOD_VALUES, SLEEP_VALUES } from './constants.js';
 
 const moodSchema = new mongoose.Schema(
   {
@@ -49,23 +43,11 @@ const moodSchema = new mongoose.Schema(
       maxlength: [2000, 'journal cannot exceed 2000 characters'],
     },
   },
-  {
-    timestamps: true,
-    toJSON: { virtuals: true },
-    toObject: { virtuals: true },
-  },
+  { timestamps: true },
 );
 
 // One entry per user per day, and fast "latest N" queries for the chart
 moodSchema.index({ user: 1, entryDate: -1 }, { unique: true });
-
-moodSchema.virtual('moodLabel').get(function () {
-  return MOOD_LABELS[String(this.mood)];
-});
-
-moodSchema.virtual('sleepLabel').get(function () {
-  return SLEEP_LABELS[String(this.sleepHours)];
-});
 
 const Mood = mongoose.model('Mood', moodSchema);
 

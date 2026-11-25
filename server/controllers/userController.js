@@ -1,6 +1,10 @@
 import User from '../models/userModel.js';
 import AppError from '../utils/appError.js';
 import catchAsync from '../utils/catchAsync.js';
+import {
+  serializeAdminUser,
+  serializeProfile,
+} from '../serializers/userSerializer.js';
 
 const filterObj = (obj, ...allowedFields) => {
   const newObj = {};
@@ -23,7 +27,7 @@ export const getAllUsers = catchAsync(async (req, res, next) => {
     status: 'success',
     results: users.length,
     data: {
-      users,
+      users: users.map(serializeAdminUser),
     },
   });
 });
@@ -64,7 +68,7 @@ export const updateMe = catchAsync(async (req, res, next) => {
   res.status(200).json({
     status: 'success',
     data: {
-      user: updatedUser.toProfile(),
+      user: serializeProfile(updatedUser),
     },
   });
 });
@@ -73,7 +77,7 @@ export const getMe = (req, res) => {
   res.status(200).json({
     status: 'success',
     data: {
-      user: req.user.toProfile(),
+      user: serializeProfile(req.user),
     },
   });
 };

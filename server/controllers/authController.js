@@ -5,6 +5,7 @@ import User from '../models/userModel.js';
 import catchAsync from '../utils/catchAsync.js';
 import AppError from '../utils/appError.js';
 import { Email } from '../utils/email.js';
+import { serializeProfile } from '../serializers/userSerializer.js';
 
 const getClientUrl = () => {
   const clientUrl =
@@ -49,7 +50,7 @@ export const signup = catchAsync(async (req, res, next) => {
     status: 'success',
     message: 'User created successfully',
     data: {
-      user: newUser.toProfile(),
+      user: serializeProfile(newUser),
     },
   });
 });
@@ -129,7 +130,7 @@ export const onboarding = catchAsync(async (req, res, next) => {
 
   res.status(200).json({
     status: 'success',
-    data: { user: user.toProfile() },
+    data: { user: serializeProfile(user) },
   });
 });
 
@@ -153,7 +154,9 @@ export const protect = catchAsync(async (req, res, next) => {
   const decoded = await promisify(jwt.verify)(token, process.env.JWT_SECRET);
 
   // 3) Check if user still exists
-  const currentUser = await User.findById(decoded.id).select('+tokenVersion');
+  const currentUser = await User.findById(decoded.id).select(
+    '+tokenVersion +passwordChangedAt',
+  );
   if (!currentUser) {
     return next(
       new AppError(
@@ -241,9 +244,7 @@ export const resetPassword = catchAsync(async (req, res, next) => {
   // The model skips the match check when passwordConfirm is empty
   // (signup doesn't send it), so require it here.
   if (!password || !passwordConfirm) {
-    return next(
-      new AppError('Please provide a password and confirm it.', 400),
-    );
+    return next(new AppError('Please provide a password and confirm it.', 400));
   }
 
   const hashedToken = crypto
