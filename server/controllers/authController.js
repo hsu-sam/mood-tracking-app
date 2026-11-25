@@ -194,13 +194,11 @@ export const restrictTo = (...roles) => {
   };
 };
 
-export const forgotPassword = catchAsync(async (req, res, next) => {
-  //1) Get Users based on posted email
-  const user = await User.findOne({ email: req.body.email });
-  if (!user) {
-    return next(new AppError('There is no user with email address', 404));
-  }
-  //2) Generate the random reset token
+const sendResetLink = async (email) => {
+  const user = await User.findOne({ email });
+  if (!user) return;
+
+  // Generate the random reset token
   const resetToken = user.createResetPasswordToken();
   await user.save({ validateBeforeSave: false });
 
@@ -208,28 +206,46 @@ export const forgotPassword = catchAsync(async (req, res, next) => {
     const resetURL = new URL('/reset-password', getClientUrl());
     resetURL.searchParams.set('token', resetToken);
     await new Email(user, resetURL.toString()).sendPasswordReset();
-
-    res.status(200).json({
-      status: 'success',
-      message: 'Password reset link sent to email.',
-    });
-  } catch (err) {
-    console.error('Password reset email could not be sent:', err.message);
+  } catch (error) {
     user.passwordResetToken = undefined;
     user.passwordRestExpires = undefined;
-
     await user.save({ validateBeforeSave: false });
+    throw error;
+  }
+};
 
-    return next(
-      new AppError(
-        'There was an error sending this email. Please try again later.',
-        500,
-      ),
-    );
+export const forgotPassword = catchAsync(async (req, res, next) => {
+  const email = req.body?.email;
+  if (typeof email !== 'string' || !email.trim()) {
+    return next(new AppError('Please provide your email address', 400));
+  }
+
+  // Same response, sent before the lookup, whether or not the account exists:
+  // neither the status, the message nor the timing reveals who has an account.
+  res.status(200).json({
+    status: 'success',
+    message: 'If that email has an account, a reset link is on its way.',
+  });
+
+  try {
+    await sendResetLink(email.trim());
+  } catch (error) {
+    // The response is already sent, so failures can only be logged
+    console.error('Password reset email could not be sent:', error.message);
   }
 });
 
 export const resetPassword = catchAsync(async (req, res, next) => {
+  const { password, passwordConfirm } = req.body ?? {};
+
+  // The model skips the match check when passwordConfirm is empty
+  // (signup doesn't send it), so require it here.
+  if (!password || !passwordConfirm) {
+    return next(
+      new AppError('Please provide a password and confirm it.', 400),
+    );
+  }
+
   const hashedToken = crypto
     .createHash('sha256')
     .update(req.params.token)
@@ -243,8 +259,8 @@ export const resetPassword = catchAsync(async (req, res, next) => {
   if (!user) {
     return next(new AppError('Token is invalid or has expired', 400));
   }
-  user.password = req.body.password;
-  user.passwordConfirm = req.body.passwordConfirm;
+  user.password = password;
+  user.passwordConfirm = passwordConfirm;
   user.passwordResetToken = undefined;
   user.passwordRestExpires = undefined;
   user.tokenVersion = (user.tokenVersion ?? 0) + 1;
@@ -288,6 +304,7 @@ export const updatePassword = catchAsync(async (req, res, next) => {
 
   user.password = password;
   user.passwordConfirm = passwordConfirm;
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
   await user.save();
 
   const token = signToken(user);

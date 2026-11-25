@@ -61,7 +61,7 @@ app.use(
 // Security HTTP headers
 app.use(helmet());
 
-if (process.env.NODE_EVN === 'development') {
+if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
@@ -70,8 +70,6 @@ const limiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   message: 'Too many request from this IP, please try again in an hour',
 });
-app.use(express.json());
-
 // Body parser, reading data from body into req.body
 app.use(express.json({ limit: '10kb' }));
 

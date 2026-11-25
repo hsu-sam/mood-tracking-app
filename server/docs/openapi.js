@@ -163,8 +163,11 @@ const openApiSpec = {
           },
         },
         responses: {
-          200: { description: 'Reset link sent' },
-          404: errorResponse,
+          200: {
+            description:
+              'Accepted. Same response whether or not the account exists',
+          },
+          400: errorResponse,
         },
       },
     },

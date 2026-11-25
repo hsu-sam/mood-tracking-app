@@ -28,6 +28,9 @@ const handleJWTError = () =>
 const handleJWTExpiredError = () =>
   new AppError('Your token has expired! Please log in again.', 401);
 
+const handlePayloadTooLarge = () =>
+  new AppError('Request body is too large.', 413);
+
 const sendErrorDev = (err, res) => {
   res.status(err.statusCode).json({
     status: err.status,
@@ -61,6 +64,10 @@ const globalErrorHandler = (err, req, res, next) => {
     sendErrorDev(err, res);
   } else {
     let error = err;
+
+    if (error.type === 'entity.too.large') {
+      error = handlePayloadTooLarge();
+    }
 
     if (error.name === 'CastError') {
       error = handleCastErrorDB(error);
